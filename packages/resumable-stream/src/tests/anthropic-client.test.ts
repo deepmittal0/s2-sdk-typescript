@@ -111,6 +111,29 @@ function truncatedSseResponse(
 }
 
 describe("subscribe", () => {
+	it("preserves repeated header values on initial fetch and reconnect", async () => {
+		const { fetch, calls } = recordingFetch([
+			truncatedSseResponse(textTurnEvents("msg_1", "hi").slice(0, 1)),
+			new Response(null, { status: 204 }),
+		]);
+		let attempt = 0;
+		for await (const _ of subscribe({
+			url: "/stream",
+			fetch,
+			reconnectBackoffMs: [0],
+			headers: () => [
+				["x-client-flag", "shared"],
+				["x-client-flag", `attempt-${++attempt}`],
+			],
+		})) {
+			// Read to completion so the cursor is used for the reconnect.
+		}
+		expect(calls.map(({ url }) => url)).toEqual(["/stream", "/stream?from=1"]);
+		expect(
+			calls.map(({ init }) => new Headers(init.headers).get("x-client-flag")),
+		).toEqual(["shared, attempt-1", "shared, attempt-2"]);
+	});
+
 	it("rethrows an error thrown into the iterator instead of reconnecting", async () => {
 		const { fetch, calls } = recordingFetch([
 			sseResponse(textTurnEvents("msg_1", "hi")),

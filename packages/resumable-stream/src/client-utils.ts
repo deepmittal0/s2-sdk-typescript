@@ -10,13 +10,10 @@ export type HeadersOption =
 
 export async function resolveHeaders(
 	headers: HeadersOption | undefined,
-): Promise<Record<string, string>> {
-	if (!headers) return {};
+): Promise<Headers> {
 	const resolved = typeof headers === "function" ? await headers() : headers;
-	if (resolved instanceof Headers)
-		return Object.fromEntries(resolved.entries());
-	if (Array.isArray(resolved)) return Object.fromEntries(resolved);
-	return { ...resolved };
+	// Headers appends repeated tuple names instead of discarding earlier values.
+	return new Headers(resolved);
 }
 
 export function resolveUrl(url: string | (() => string)): string {
@@ -216,7 +213,7 @@ export async function* subscribeSse<T>(
 		// Resolve user-supplied url/headers outside the fetch retry block so a
 		// broken factory throws instead of silently spinning in the reconnect loop.
 		let url: string;
-		let headers: Record<string, string>;
+		let headers: Headers;
 		try {
 			url = resolveCursorUrl(options.url, cursor);
 			headers = await resolveHeaders(options.headers);
